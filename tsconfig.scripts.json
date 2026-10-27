@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.scripts.tsbuildinfo",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "scripts/generate-regulation-data.ts",
+    "scripts/generate-regulation-data.test.ts",
+    "scripts/regulation-config.ts",
+    "scripts/regulation-validation.ts",
+    "scripts/validate-data.ts"
+  ]
+}

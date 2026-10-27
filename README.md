@@ -96,3 +96,22 @@ npm run update:regulation -- --code M-C --write
 ```
 
 Para M-C, la fuente del listado es [Reglamento M-C de WikiDex](https://www.wikidex.net/wiki/Reglamento_M-C). El [anuncio oficial](https://champions-news.pokemon-home.com/en/page/816.html) confirma el reglamento, pero aún no publica la lista completa.
+
+El informe falla (código de salida distinto de cero) si el catálogo no cumple
+los mínimos configurados, pierde entradas conocidas o no alcanza el número de
+especies nuevas. Las formas se cuentan una sola vez por número de Pokédex.
+Las bajas legítimas deben contrastarse y declararse explícitamente mediante
+`allowedRemovals` en `scripts/regulation-config.ts`; no hay una opción de CLI
+para saltarse estas comprobaciones. Una sección de velocidad ausente o ambigua
+requiere corregir el parser o añadir una excepción contrastada, nunca usar la
+velocidad de otra forma.
+
+`--write` aplica las mismas comprobaciones y reemplaza el archivo de forma
+atómica. Para validar un catálogo generado, indica su ruta:
+
+```bash
+npm run validate:data -- src/data/pokemon-mc.json
+```
+
+Sin ruta se valida M-B. Generar M-C prepara el archivo de datos; la aplicación
+sigue cargando M-B hasta que se integre explícitamente el nuevo reglamento.

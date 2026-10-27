@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { PokemonEntry } from '../data/types'
 
 type SpeedMode = 'any' | 'less' | 'between' | 'greater'
@@ -6,6 +6,7 @@ type SpeedMode = 'any' | 'less' | 'between' | 'greater'
 type Props = { catalog: PokemonEntry[] }
 
 const asNumber = (value: string) => {
+  if (!value.trim()) return null
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
@@ -175,4 +176,3 @@ export function PokedexTable({ catalog }: Props) {
     </section>
   )
 }
-

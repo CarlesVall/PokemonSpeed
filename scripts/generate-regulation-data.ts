@@ -1,5 +1,7 @@
-import { readFile, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { validateRegulationCatalog } from './regulation-validation.ts'
 import { POKEMON_TYPES, type PokemonEntry } from '../src/data/types.ts'
 import { createRegulationCatalog } from './catalog-shared.ts'
 import { getRegulationConfig } from './regulation-config.ts'
@@ -68,7 +70,7 @@ async function getAllPages(titles: string[]) {
   return result
 }
 
-function entries(source: string, isMega: boolean): RawEntry[] {
+export function entries(source: string, isMega: boolean): RawEntry[] {
   const occurrences = new Map<string, number>()
   return [...source.matchAll(/\{\{Pokémon tipo\|Pokémon\s*=\s*([^|}]+)\|IMG\s*=\s*([^|}]+)/g)].map((found) => {
     const rawName = clean(found[1]); const key = slug(rawName)
@@ -84,16 +86,19 @@ function between(source: string, start: string, end: string) {
   return source.slice(from, to)
 }
 
-function speed(source: string, sectionName?: string) {
-  const pieces = source.split('===')
-  const candidates = sectionName
-    ? pieces.flatMap((part, index) => part.trimStart().startsWith(sectionName) ? [pieces[index + 1] ?? ''] : []).reverse()
-    : []
-  for (const target of [...candidates, source]) {
-    const found = target.match(/^\|\s*Velocidad\s*=\s*(\d+)\s*$/m)
-    if (found) return Number(found[1])
-  }
-  return undefined
+export function speed(source: string, sectionName?: string) {
+  // Keep each heading's body bounded: never borrow a stat from another form.
+  const headings = [...source.matchAll(/^(={2,6})\s*(.*?)\s*\1\s*$/gm)]
+  const sections = headings.filter((heading) => heading[2].trim() === sectionName)
+  if (sectionName && sections.length !== 1) throw new Error(`Sección de velocidad ausente o ambigua: ${sectionName}.`)
+  const heading = sections[0]
+  const nextHeading = heading && headings.find((next) => next.index! > heading.index!)
+  const target = heading
+    ? source.slice(heading.index! + heading[0].length, nextHeading?.index ?? source.length)
+    : source
+  const values = [...target.matchAll(/^\|\s*Velocidad\s*=\s*(\d+)\s*$/gm)]
+  if (values.length !== 1) throw new Error(`Velocidad ausente o ambigua${sectionName ? ` en ${sectionName}` : ''}.`)
+  return Number(values[0][1])
 }
 
 function types(source: string, id: string) {
@@ -142,15 +147,6 @@ async function imageUrls(filenames: string[]) {
   return result
 }
 
-async function completenessIssue(config: ReturnType<typeof getRegulationConfig>, catalog: PokemonEntry[]) {
-  if (!config.baselineCode || !config.minimumNewSpecies) return undefined
-  const baselinePath = catalogPath(config.baselineCode)
-  const baseline = JSON.parse(await readFile(baselinePath, 'utf8')) as Catalog
-  const baselineIds = new Set(baseline.pokemon.map((entry) => entry.id))
-  const additions = catalog.filter((entry) => !entry.isMega && !baselineIds.has(entry.id)).map((entry) => entry.id)
-  if (additions.length >= config.minimumNewSpecies) return undefined
-  return `${config.code} aporta ${additions.length} especies nuevas frente a ${config.baselineCode}; se esperan al menos ${config.minimumNewSpecies}. Posible lista incompleta en WikiDex.`
-}
 function report(previous: PokemonEntry[], next: PokemonEntry[]) {
   const before = new Map(previous.map((entry) => [entry.id, entry]))
   const after = new Map(next.map((entry) => [entry.id, entry]))
@@ -164,7 +160,7 @@ function report(previous: PokemonEntry[], next: PokemonEntry[]) {
   console.log(`Cambios: altas ${describe(added)} · bajas ${describe(removed)} · modificados ${describe(changed)}.`)
 }
 
-async function main() {
+export async function main() {
   const code = argument('--code')
   if (!code) throw new Error('Uso: npm run update:regulation -- --code M-C [--write]')
   const config = getRegulationConfig(code)
@@ -214,22 +210,33 @@ async function main() {
   }
   console.log(`${config.code}: ${species.length} especies/formas + ${megas.length} megas = ${catalog.length} entradas.`)
   report(previous, catalog)
-  const incomplete = await completenessIssue(config, catalog)
-  if (incomplete) console.warn(`Salvaguarda: ${incomplete}`)
+  const baseline = config.baselineCode
+    ? (JSON.parse(await readFile(catalogPath(config.baselineCode), 'utf8')) as Catalog).pokemon
+    : []
   console.log(`Fuentes: lista ${config.wikidexUrl} · contraste oficial ${config.officialUrl}`)
-  if (!process.argv.includes('--write')) {
-    console.log('Modo informe: no se ha escrito ningún archivo. Añade --write tras revisar el resultado.')
-    return
-  }
-  if (incomplete) throw new Error(`No se escribió el catálogo: ${incomplete}`)
   const document = createRegulationCatalog(config.code, {
     eligibility: { name: `WikiDex · ${config.wikidexPage}`, url: config.wikidexUrl },
     speeds: { name: 'WikiDex · fichas de Pokémon', url: 'https://www.wikidex.net/' },
     artwork: { name: 'WikiDex CDN', url: 'https://www.wikidex.net/' },
     officialRegulation: { name: `Pokémon Champions · Regulation Set ${config.code}`, url: config.officialUrl },
   }, catalog)
-  await writeFile(outputPath, `${JSON.stringify(document, null, 2)}\n`)
+  // Validate in report mode as well; a successful report must be safe to write.
+  validateRegulationCatalog(document, config, previous, baseline)
+  if (!process.argv.includes('--write')) {
+    console.log('Modo informe: no se ha escrito ningún archivo. Añade --write tras revisar el resultado.')
+    return
+  }
+  const temporaryDirectory = await mkdtemp(join(dirname(outputPath), '.catalog-'))
+  try {
+    const temporaryPath = join(temporaryDirectory, 'catalog.json')
+    await writeFile(temporaryPath, `${JSON.stringify(document, null, 2)}\n`)
+    await rename(temporaryPath, outputPath)
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true })
+  }
   console.log(`Catálogo escrito en ${outputPath}.`)
 }
 
-main().catch((error: unknown) => { console.error(error); process.exitCode = 1 })
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error: unknown) => { console.error(error); process.exitCode = 1 })
+}
