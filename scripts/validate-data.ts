@@ -6,7 +6,7 @@ import { validateRegulationCatalog } from './regulation-validation.ts'
 
 const args = process.argv.slice(2)
 if (args.length > 1) throw new Error('Uso: npm run validate:data -- [ruta-del-catálogo.json]')
-const catalog = JSON.parse(await readFile(resolve(args[0] ?? 'src/data/pokemon-mb.json'), 'utf8')) as PokemonCatalog
+const catalog = JSON.parse(await readFile(resolve(args[0] ?? 'src/data/pokemon-md.json'), 'utf8')) as PokemonCatalog
 const config = getRegulationConfig(catalog.regulation)
 const baseline = config.baselineCode
   ? JSON.parse(await readFile(resolve(`src/data/pokemon-${config.baselineCode.replace('-', '').toLowerCase()}.json`), 'utf8')) as PokemonCatalog

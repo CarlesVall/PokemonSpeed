@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PokemonEntry } from '../data/types'
 import { PokemonCard } from './PokemonCard'
+import { FormBadges } from './FormBadges'
 import { useGame } from '../hooks/useGame'
 
 type Props = { catalog: PokemonEntry[]; game: ReturnType<typeof useGame> }
@@ -53,7 +54,7 @@ export function ComparisonGame({ catalog, game }: Props) {
       <input autoFocus className="pokemon-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Busca por nombre o forma…" aria-label="Buscar Pokémon de referencia" />
       <p className="selector-count">{matchingPokemon.length} resultados · al elegirlo quedará fijado</p>
       <div className="pokemon-options" role="listbox" aria-label="Resultados de búsqueda">
-        {matchingPokemon.slice(0, 12).map((pokemon) => <button key={pokemon.id} type="button" role="option" aria-selected={pokemon.id === round.reference.id} className={'pokemon-option ' + (pokemon.id === round.reference.id ? 'pokemon-option--selected' : '')} onClick={() => chooseReference(pokemon)}><span>{pokemon.displayName}{pokemon.isMega && <em> MEGA</em>}</span><img className="option-sprite" src={pokemon.assets.imageUrl} alt="" /></button>)}
+        {matchingPokemon.slice(0, 12).map((pokemon) => <button key={pokemon.id} type="button" role="option" aria-selected={pokemon.id === round.reference.id} className={'pokemon-option ' + (pokemon.id === round.reference.id ? 'pokemon-option--selected' : '')} onClick={() => chooseReference(pokemon)}><span>{pokemon.displayName}<FormBadges pokemon={pokemon} compact /></span><img className="option-sprite" src={pokemon.assets.imageUrl} alt="" /></button>)}
       </div>
       {matchingPokemon.length > 12 && <p className="selector-hint">Refina la búsqueda para ver el resto de opciones.</p>}
     </section>}

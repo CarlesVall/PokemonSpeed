@@ -29,6 +29,16 @@ const regulations = {
     baselineCode: 'M-B',
     minimumNewSpecies: 26,
   },
+  'M-D': {
+    code: 'M-D',
+    minimumEntries: 349,
+    minimumMegas: 84,
+    wikidexPage: 'Reglamento M-D',
+    wikidexUrl: 'https://www.wikidex.net/wiki/Reglamento_M-D',
+    officialUrl: 'https://news.pokemon-home.com/en/page/878.html',
+    baselineCode: 'M-B',
+    minimumNewSpecies: 26,
+  },
 } satisfies Record<string, RegulationConfig>
 
 export const getRegulationConfig = (code: string): RegulationConfig => {

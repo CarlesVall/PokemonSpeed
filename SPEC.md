@@ -1,5 +1,7 @@
 # Project Specification
 
+> Actualización del 6 de diciembre de 2026: el catálogo activo de la aplicación es el Reglamento M-D. Los requisitos originales de M-B que siguen a continuación documentan la primera versión; para la versión actual prevalece el apéndice final.
+
 ## 1. Goal
 
 Crear una aplicación web de una sola pantalla llamada provisionalmente **Pokémon
@@ -284,3 +286,12 @@ con misma velocidad desaparezcan del entrenamiento.
 - Editor de datos desde la interfaz o sincronización automática de WikiDex.
 - Reutilizar o redistribuir imágenes fuera de los términos aplicables de sus
   autores/fuentes.
+
+## 15. Actualización: Reglamento M-D
+
+- El catálogo activo es `src/data/pokemon-md.json`, fechado el 6 de diciembre de 2026. `pokemon-mb.json` se conserva como instantánea y base de contraste.
+- La elegibilidad procede del [Reglamento M-D de WikiDex](https://www.wikidex.net/wiki/Reglamento_M-D), contrastado con el [anuncio oficial](https://news.pokemon-home.com/en/page/878.html).
+- Cada forma regional, de tamaño, de género y de Tatsugiri es una entrada independiente. Greninja con Fuerte Afecto es una variante de habilidad independiente.
+- Cada megaevolución es una entrada independiente; las tres formas de Mega-Tatsugiri conservan su identidad de forma y su condición mega.
+- La interfaz muestra etiquetas distintas para forma, habilidad y mega. La tabla permite filtrar formas base, multiformas y megas. El simulador permite pasar entre todas las variantes de una especie.
+- El conjunto activo contiene 349 entradas: 265 Pokémon o formas y 84 megaevoluciones. La validación rechaza bajas frente a M-B, IDs duplicados y velocidades o tipos inválidos.

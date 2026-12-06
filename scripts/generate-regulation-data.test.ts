@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as fs from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entries, main, speed } from './generate-regulation-data'
@@ -22,6 +23,14 @@ describe('WikiDex parsing', () => {
   it('reads the requested form without using the base stat', () => {
     expect(speed(fixture, 'Gourgeist forma pequeña')).toBe(99)
     expect(speed(fixture, 'Gourgeist forma grande')).toBe(69)
+  })
+  it('uses the current generation and labelled blocks without borrowing a mega speed', () => {
+    const historical = '== Características de combate ==\n=== Raichu ===\n=== De la primera a la quinta generación ===\n| Velocidad = 100\n=== A partir de la sexta generación ===\n| Velocidad = 110\n=== Mega-Raichu ===\n| Velocidad = 130\n== Otros datos =='
+    expect(speed(historical, 'Raichu')).toBe(110)
+    expect(speed(historical, 'Mega-Raichu')).toBe(130)
+    const labelled = '== Características de combate ==\nLas [[características]] de Pinsir son:\n{{Características\n| Velocidad = 85\n}}\nLas [[características]] de Mega-Pinsir son:\n{{Características\n| Velocidad = 105\n}}\n== Otros datos =='
+    expect(speed(labelled, 'Pinsir')).toBe(85)
+    expect(speed(labelled, 'Mega-Pinsir')).toBe(105)
   })
   it('rejects missing, empty, duplicate and unqualified ambiguous sections', () => {
     expect(() => speed(fixture, 'Forma desconocida')).toThrow('Sección')
@@ -96,8 +105,8 @@ it.each([false, true])('validates a complete fixture before optional atomic writ
   }))
   await main()
   if (write) {
-    expect(fs.writeFile).toHaveBeenCalledWith('/tmp/catalog-test/catalog.json', expect.any(String))
-    expect(fs.rename).toHaveBeenCalledWith('/tmp/catalog-test/catalog.json', expect.stringContaining('pokemon-mb.json'))
+    expect(fs.writeFile).toHaveBeenCalledWith(join('/tmp/catalog-test', 'catalog.json'), expect.any(String))
+    expect(fs.rename).toHaveBeenCalledWith(join('/tmp/catalog-test', 'catalog.json'), expect.stringContaining('pokemon-mb.json'))
     expect(fs.rm).toHaveBeenCalledWith('/tmp/catalog-test', { recursive: true, force: true })
   } else {
     expect(fs.mkdtemp).not.toHaveBeenCalled()

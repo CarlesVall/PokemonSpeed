@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { PokemonEntry } from '../data/types'
+import { FormBadges, isAlternateForm } from './FormBadges'
 
 type SpeedMode = 'any' | 'less' | 'between' | 'greater'
+type FormMode = 'all' | 'base' | 'forms' | 'mega'
 
-type Props = { catalog: PokemonEntry[] }
+type Props = { catalog: PokemonEntry[]; regulation: string }
 
 const asNumber = (value: string) => {
   if (!value.trim()) return null
@@ -40,19 +42,21 @@ function TypeFilter({ label, value, options, disabledType, onChange }: TypeFilte
   </div>
 }
 
-export function PokedexTable({ catalog }: Props) {
+export function PokedexTable({ catalog, regulation }: Props) {
   const [draftFirstType, setDraftFirstType] = useState('')
   const [draftSecondType, setDraftSecondType] = useState('')
   const [draftSpeedMode, setDraftSpeedMode] = useState<SpeedMode>('any')
   const [draftFirstSpeed, setDraftFirstSpeed] = useState('')
   const [draftSecondSpeed, setDraftSecondSpeed] = useState('')
   const [draftSearch, setDraftSearch] = useState('')
+  const [draftFormMode, setDraftFormMode] = useState<FormMode>('all')
   const [firstType, setFirstType] = useState('')
   const [secondType, setSecondType] = useState('')
   const [speedMode, setSpeedMode] = useState<SpeedMode>('any')
   const [firstSpeed, setFirstSpeed] = useState('')
   const [secondSpeed, setSecondSpeed] = useState('')
   const [search, setSearch] = useState('')
+  const [formMode, setFormMode] = useState<FormMode>('all')
   const [descending, setDescending] = useState(true)
   const [filtersOpen, setFiltersOpen] = useState(true)
 
@@ -67,6 +71,7 @@ export function PokedexTable({ catalog }: Props) {
     const high = asNumber(secondSpeed)
     return catalog
       .filter((pokemon) => !query || normalized(pokemon.displayName).includes(query))
+      .filter((pokemon) => formMode === 'all' || (formMode === 'mega' ? pokemon.isMega : formMode === 'forms' ? isAlternateForm(pokemon) : !pokemon.isMega && !isAlternateForm(pokemon)))
       .filter((pokemon) => requestedTypes.every((type) => pokemon.types.includes(type)))
       .filter((pokemon) => {
         if (speedMode === 'less') return low === null || pokemon.baseStats.speed < low
@@ -83,7 +88,7 @@ export function PokedexTable({ catalog }: Props) {
       .sort((first, second) => descending
         ? second.baseStats.speed - first.baseStats.speed || first.displayName.localeCompare(second.displayName, 'es')
         : first.baseStats.speed - second.baseStats.speed || first.displayName.localeCompare(second.displayName, 'es'))
-  }, [catalog, descending, firstSpeed, firstType, search, secondSpeed, secondType, speedMode])
+  }, [catalog, descending, firstSpeed, firstType, formMode, search, secondSpeed, secondType, speedMode])
 
   const changeSpeedMode = (mode: SpeedMode) => {
     setDraftSpeedMode(mode)
@@ -100,6 +105,7 @@ export function PokedexTable({ catalog }: Props) {
     setFirstSpeed(draftFirstSpeed)
     setSecondSpeed(draftSecondSpeed)
     setSearch(draftSearch)
+    setFormMode(draftFormMode)
   }
 
   const clearFilters = () => {
@@ -109,18 +115,20 @@ export function PokedexTable({ catalog }: Props) {
     setDraftFirstSpeed('')
     setDraftSecondSpeed('')
     setDraftSearch('')
+    setDraftFormMode('all')
     setFirstType('')
     setSecondType('')
     setSpeedMode('any')
     setFirstSpeed('')
     setSecondSpeed('')
     setSearch('')
+    setFormMode('all')
   }
 
   return (
     <section className="dex-view" aria-labelledby="dex-title">
       <div className="dex-heading">
-        <div><p className="eyebrow">POKÉMON CHAMPIONS · CONSULTA RÁPIDA</p><h1 id="dex-title">Tabla de Velocidades</h1><p>Combate Doble · Reglamento M-B</p></div>
+        <div><p className="eyebrow">POKÉMON CHAMPIONS · CONSULTA RÁPIDA</p><h1 id="dex-title">Tabla de Velocidades</h1><p>Combate Doble · Reglamento {regulation}</p></div>
         <div className="dex-heading-meta">
           <strong>{filtered.length}<small> RESULTADOS</small></strong>
           <button type="button" className="order-toggle" onClick={() => setDescending((value) => !value)} aria-label="Invertir orden de velocidad">Invertir orden <span aria-hidden="true">{descending ? '↓' : '↑'}</span></button>
@@ -132,6 +140,15 @@ export function PokedexTable({ catalog }: Props) {
         <fieldset className="name-filter">
           <legend>Buscar Pokémon</legend>
           <input value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} type="search" placeholder="Nombre o forma…" aria-label="Buscar en la tabla" />
+        </fieldset>
+        <fieldset className="form-filter">
+          <legend>Forma</legend>
+          <select value={draftFormMode} onChange={(event) => setDraftFormMode(event.target.value as FormMode)} aria-label="Filtrar por forma">
+            <option value="all">Todas</option>
+            <option value="base">Formas base</option>
+            <option value="forms">Multiformas y variantes</option>
+            <option value="mega">Megaevoluciones</option>
+          </select>
         </fieldset>
         <fieldset className="type-filter">
           <legend>Tipo</legend>
@@ -164,7 +181,7 @@ export function PokedexTable({ catalog }: Props) {
           <tbody>
             {filtered.map((pokemon) => (
               <tr key={pokemon.id}>
-                <td data-label="Pokemon"><a href={pokemon.assets.wikidexPageUrl} target="_blank" rel="noreferrer"><img src={pokemon.assets.imageUrl} alt="" /><span>{pokemon.displayName}{pokemon.isMega && <em>MEGA</em>}</span></a></td>
+                <td data-label="Pokemon"><a href={pokemon.assets.wikidexPageUrl} target="_blank" rel="noreferrer"><img src={pokemon.assets.imageUrl} alt="" /><span>{pokemon.displayName}<FormBadges pokemon={pokemon} compact /></span></a></td>
                 <td data-label="Tipo"><span className="type-badges">{pokemon.types.map((type) => <TypeBadge key={type} type={type} />)}</span></td>
                 <td data-label="Velocidad" className="speed-cell">{pokemon.baseStats.speed}</td>
               </tr>

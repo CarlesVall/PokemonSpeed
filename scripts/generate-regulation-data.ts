@@ -27,6 +27,26 @@ const specialForms: Record<string, Array<{ displayName: string; section: string 
     { displayName: 'Gourgeist (Variante Enorme)', section: 'Gourgeist forma enorme' },
   ],
   basculegion: [{ displayName: 'Basculegion (Macho)', section: 'Basculegion macho' }, { displayName: 'Basculegion (Hembra)', section: 'Basculegion hembra' }],
+  lycanroc: [
+    { displayName: 'Lycanroc (Forma Diurna)', section: '' },
+    { displayName: 'Lycanroc (Forma Nocturna)', section: '' },
+    { displayName: 'Lycanroc (Forma Crepuscular)', section: '' },
+  ],
+  maushold: [
+    { displayName: 'Maushold (Familia de Cuatro)', section: '' },
+    { displayName: 'Maushold (Familia de Tres)', section: '' },
+  ],
+  greninja: [{ displayName: 'Greninja', section: 'Greninja' }, { displayName: 'Greninja (Fuerte Afecto)', section: 'Greninja' }],
+  tatsugiri: [
+    { displayName: 'Tatsugiri (Forma Curvada)', section: '' },
+    { displayName: 'Tatsugiri (Forma Lánguida)', section: '' },
+    { displayName: 'Tatsugiri (Forma Recta)', section: '' },
+  ],
+  'mega-tatsugiri': [
+    { displayName: 'Mega-Tatsugiri (Forma Curvada)', section: '' },
+    { displayName: 'Mega-Tatsugiri (Forma Lánguida)', section: '' },
+    { displayName: 'Mega-Tatsugiri (Forma Recta)', section: '' },
+  ],
 }
 
 // Excepciones contrastadas para formas que WikiDex no expone con la estadística esperada.
@@ -38,13 +58,29 @@ const speedOverrides: Record<string, number> = {
   'mega-sharpedo': 105, 'mega-camerupt': 20, 'mega-banette': 75,
   'mega-lopunny': 135, 'mega-abomasnow': 30, 'mega-gallade': 110,
   'mega-meowstic': 124, 'mega-crabominable': 33, 'mega-glimmora': 101,
+  'tatsugiri': 82, 'tatsugiri-2': 82, 'tatsugiri-3': 82,
+  'mega-tatsugiri': 92, 'mega-tatsugiri-2': 92, 'mega-tatsugiri-3': 92,
 }
 
 const typeOverrides: Record<string, string[]> = {
+  'tauros-de-paldea-combatiente': ['Lucha'],
+  'tauros-de-paldea-ardiente': ['Lucha', 'Fuego'],
+  'tauros-de-paldea-acuatica': ['Lucha', 'Agua'],
   'floette-eterna': ['Hada'], 'mega-floette': ['Hada'],
   'mega-charizard-x': ['Fuego', 'Dragón'], 'rotom-calor': ['Eléctrico', 'Fuego'],
   'rotom-lavado': ['Eléctrico', 'Agua'], 'rotom-frio': ['Eléctrico', 'Hielo'],
   'rotom-ventilador': ['Eléctrico', 'Volador'], 'rotom-corte': ['Eléctrico', 'Planta'],
+}
+
+function formName(displayName: string, isMega: boolean) {
+  const named = displayName.match(/\(([^)]+)\)/)?.[1]
+  if (named) return named
+  if (isMega) return 'Mega'
+  const regional = displayName.match(/\bde (Alola|Galar|Hisui|Paldea)\b(.*)$/)
+  if (regional) return `${regional[1]}${regional[2]}`.trim()
+  const rotom = displayName.match(/^Rotom (.+)$/)
+  if (rotom) return rotom[1]
+  return null
 }
 
 const argument = (name: string) => {
@@ -88,16 +124,34 @@ function between(source: string, start: string, end: string) {
 
 export function speed(source: string, sectionName?: string) {
   // Keep each heading's body bounded: never borrow a stat from another form.
-  const headings = [...source.matchAll(/^(={2,6})\s*(.*?)\s*\1\s*$/gm)]
+  const pageHeadings = [...source.matchAll(/^(={2,6})\s*(.*?)\s*\1\s*$/gm)]
+  const combat = pageHeadings.find((heading) => heading[1] === '==' && heading[2].trim() === 'Características de combate')
+  const nextSection = combat && pageHeadings.find((heading) => heading.index! > combat.index! && heading[1] === '==')
+  const scoped = combat ? source.slice(combat.index! + combat[0].length, nextSection?.index ?? source.length) : source
+  const headings = [...scoped.matchAll(/^(={2,6})\s*(.*?)\s*\1\s*$/gm)]
   const sections = headings.filter((heading) => heading[2].trim() === sectionName)
-  if (sectionName && sections.length !== 1) throw new Error(`Sección de velocidad ausente o ambigua: ${sectionName}.`)
+  const label = sectionName ? `Las [[características]] de ${sectionName} son:` : ''
+  const labelIndex = sectionName ? scoped.toLocaleLowerCase('es').indexOf(label.toLocaleLowerCase('es')) : -1
+  const allValues = [...scoped.matchAll(/^\|\s*Velocidad\s*=\s*(\d+)\s*$/gm)]
+  if (sectionName && (sections.length > 1 || (sections.length === 0 && labelIndex < 0 && allValues.length !== 1))) throw new Error(`Sección de velocidad ausente o ambigua: ${sectionName}.`)
   const heading = sections[0]
-  const nextHeading = heading && headings.find((next) => next.index! > heading.index!)
+  const eraHeading = (name: string) => /^(?:A partir de|De la |De primera |Hasta la |Desde la )/i.test(name.trim())
+  const nextHeading = heading && headings.find((next) => next.index! > heading.index! && next[1].length <= heading[1].length && !eraHeading(next[2]))
   const target = heading
-    ? source.slice(heading.index! + heading[0].length, nextHeading?.index ?? source.length)
-    : source
+    ? scoped.slice(heading.index! + heading[0].length, nextHeading?.index ?? scoped.length)
+    : labelIndex >= 0 ? scoped.slice(labelIndex + label.length, scoped.indexOf('}}', labelIndex) + 2) : scoped
   const values = [...target.matchAll(/^\|\s*Velocidad\s*=\s*(\d+)\s*$/gm)]
-  if (values.length !== 1) throw new Error(`Velocidad ausente o ambigua${sectionName ? ` en ${sectionName}` : ''}.`)
+  if (new Set(values.map((value) => value[1])).size > 1) {
+    const currentHeading = [...target.matchAll(/^(={3,6})\s*A partir de [^=\n]+?\s*\1\s*$/gm)][0]
+    if (currentHeading) {
+      const next = [...target.matchAll(/^(={3,6})\s*.*?\s*\1\s*$/gm)]
+        .find((candidate) => candidate.index! > currentHeading.index! && candidate[1].length <= currentHeading[1].length)
+      const current = target.slice(currentHeading.index! + currentHeading[0].length, next?.index ?? target.length)
+      const currentValues = [...current.matchAll(/^\|\s*Velocidad\s*=\s*(\d+)\s*$/gm)]
+      if (currentValues.length && new Set(currentValues.map((value) => value[1])).size === 1) return Number(currentValues[0][1])
+    }
+  }
+  if (!values.length || new Set(values.map((value) => value[1])).size !== 1) throw new Error(`Velocidad ausente o ambigua${sectionName ? ` en ${sectionName}` : ''}.`)
   return Number(values[0][1])
 }
 
@@ -106,7 +160,8 @@ function types(source: string, id: string) {
   if (override) return override
   const first = source.match(/^\|\s*tipo1\s*=\s*([^\r\n]+)/im)?.[1]?.trim()
   const second = source.match(/^\|\s*tipo2\s*=\s*([^\r\n]+)/im)?.[1]?.trim()
-  const resolved = first ? [first, ...(second ? [second] : [])] : []
+  const resolved = first ? [first, ...(second ? [second] : [])]
+    .map((type) => POKEMON_TYPES.find((allowed) => allowed.toLocaleLowerCase('es') === type.toLocaleLowerCase('es')) ?? type) : []
   if (!resolved.length || resolved.some((type) => !POKEMON_TYPES.includes(type as typeof POKEMON_TYPES[number]))) {
     throw new Error(`Tipos no válidos para ${id}: ${resolved.join(', ') || 'ninguno'}.`)
   }
@@ -156,13 +211,13 @@ function report(previous: PokemonEntry[], next: PokemonEntry[]) {
     const old = before.get(entry.id)
     return old && (old.baseStats.speed !== entry.baseStats.speed || old.types.join('/') !== entry.types.join('/') || old.isMega !== entry.isMega)
   }).map((entry) => entry.id)
-  const describe = (items: string[]) => items.length ? `${items.length} (${items.slice(0, 12).join(', ')}${items.length > 12 ? ', …' : ''})` : '0'
+  const describe = (items: string[]) => items.length ? `${items.length} (${items.slice(0, 80).join(', ')}${items.length > 80 ? ', …' : ''})` : '0'
   console.log(`Cambios: altas ${describe(added)} · bajas ${describe(removed)} · modificados ${describe(changed)}.`)
 }
 
 export async function main() {
   const code = argument('--code')
-  if (!code) throw new Error('Uso: npm run update:regulation -- --code M-C [--write]')
+  if (!code) throw new Error('Uso: npm run update:regulation -- --code M-D [--write]')
   const config = getRegulationConfig(code)
   const outputPath = catalogPath(config.code)
   const [regulation] = await queryPages([config.wikidexPage])
@@ -179,6 +234,10 @@ export async function main() {
   }))]
   const targetPages = await getAllPages(redirectTargets)
   const images = await imageUrls([...new Set(listed.map((entry) => entry.imageFile))])
+  const baseline = config.baselineCode
+    ? (JSON.parse(await readFile(catalogPath(config.baselineCode), 'utf8')) as Catalog).pokemon
+    : []
+  const knownEntries = new Map(baseline.map((entry) => [entry.id, entry]))
 
   const catalog = listed.map((entry): PokemonEntry => {
     const direct = directPages.get(entry.rawName)
@@ -186,16 +245,24 @@ export async function main() {
     const target = redirect(direct); const pageTitle = target?.page ?? entry.rawName
     const content = target ? targetPages.get(pageTitle) : direct
     if (!content) throw new Error(`Destino no encontrado: ${pageTitle}.`)
-    const id = `${slug(entry.rawName)}${entry.occurrence > 1 ? `-${entry.occurrence}` : ''}`
+    const rawId = `${slug(entry.rawName)}${entry.occurrence > 1 ? `-${entry.occurrence}` : ''}`
+    const id = ({ 'lycanroc-2': 'lycanroc-nocturno', 'lycanroc-3': 'lycanroc-crepuscular' } as Record<string, string>)[rawId] ?? rawId
     const special = specialForms[slug(entry.rawName)]?.[entry.occurrence - 1]
     const displayName = special?.displayName ?? entry.rawName
-    const baseSpeed = speedOverrides[id] ?? speed(content, special?.section ?? target?.section)
+    const known = knownEntries.get(id)
+    let baseSpeed: number
+    try {
+      const requestedSection = special?.section ?? target?.section ?? entry.rawName
+      baseSpeed = speedOverrides[id] ?? known?.baseStats.speed ?? speed(content, requestedSection)
+    } catch (error) {
+      throw new Error(`No se pudo leer la velocidad de ${displayName} (${pageTitle}${target?.section ? `#${target.section}` : ''}): ${error instanceof Error ? error.message : String(error)}`)
+    }
     const dexNumber = dex(content); const imageUrl = images.get(entry.imageFile)
     if (baseSpeed === undefined || dexNumber === undefined || !imageUrl) throw new Error(`Datos incompletos: ${displayName}.`)
     return {
       id, dexNumber, displayName,
-      form: entry.isMega ? 'Mega' : special?.displayName.match(/\(([^)]+)\)/)?.[1] ?? null,
-      baseStats: { speed: baseSpeed }, types: types(content, id), isMega: entry.isMega,
+      form: formName(displayName, entry.isMega),
+      baseStats: { speed: baseSpeed }, types: typeOverrides[id] ?? known?.types ?? types(content, id), isMega: entry.isMega,
       assets: {
         wikidexPageUrl: `https://www.wikidex.net/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`,
         imageUrl, imageAlt: `Ilustración de ${displayName} en WikiDex`,
@@ -210,13 +277,16 @@ export async function main() {
   }
   console.log(`${config.code}: ${species.length} especies/formas + ${megas.length} megas = ${catalog.length} entradas.`)
   report(previous, catalog)
-  const baseline = config.baselineCode
-    ? (JSON.parse(await readFile(catalogPath(config.baselineCode), 'utf8')) as Catalog).pokemon
-    : []
+  if (baseline.length) {
+    console.log(`Comparación con ${config.baselineCode}:`)
+    report(baseline, catalog)
+    const knownSpecies = new Set(baseline.filter((entry) => !entry.isMega).map((entry) => entry.dexNumber))
+    console.log(`Especies nuevas: ${new Set(catalog.filter((entry) => !entry.isMega && !knownSpecies.has(entry.dexNumber)).map((entry) => entry.dexNumber)).size}.`)
+  }
   console.log(`Fuentes: lista ${config.wikidexUrl} · contraste oficial ${config.officialUrl}`)
   const document = createRegulationCatalog(config.code, {
     eligibility: { name: `WikiDex · ${config.wikidexPage}`, url: config.wikidexUrl },
-    speeds: { name: 'WikiDex · fichas de Pokémon', url: 'https://www.wikidex.net/' },
+    speeds: { name: `WikiDex · fichas de Pokémon${baseline.length ? `; catálogo ${config.baselineCode} para entradas existentes` : ''}`, url: 'https://www.wikidex.net/' },
     artwork: { name: 'WikiDex CDN', url: 'https://www.wikidex.net/' },
     officialRegulation: { name: `Pokémon Champions · Regulation Set ${config.code}`, url: config.officialUrl },
   }, catalog)

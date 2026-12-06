@@ -10,7 +10,7 @@
     "test:watch": "vitest",
     "validate:data": "node --import tsx scripts/validate-data.ts",
     "audit:mega-speeds": "tsx scripts/audit-mega-speeds.ts",
-    "generate:data": "node --import tsx scripts/generate-regulation-data.ts --code M-B --write",
+    "generate:data": "node --import tsx scripts/generate-regulation-data.ts --code M-D --write",
     "update:regulation": "node --import tsx scripts/generate-regulation-data.ts"
   },
   "dependencies": {
