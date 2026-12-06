@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import pokemonData from './data/pokemon-mb.json'
+import pokemonData from './data/pokemon-md.json'
 import type { PokemonCatalog } from './data/types'
 import { validateCatalog } from './domain/game'
 import { GameScreen, type GameMode } from './components/GameScreen'
@@ -34,10 +34,10 @@ export default function App() {
         </nav>
       </header>
 
-      {activeView === 'game' ? <GameScreen catalog={catalog} mode={gameMode} onModeChange={setGameMode} comparisonGame={comparisonGame} speedQuiz={speedQuiz} streak={activeScore.streak} bestStreak={activeScore.bestStreak} /> : activeView === 'table' ? <PokedexTable catalog={catalog} /> : <SimulationView catalog={catalog} />}
+      {activeView === 'game' ? <GameScreen catalog={catalog} mode={gameMode} onModeChange={setGameMode} comparisonGame={comparisonGame} speedQuiz={speedQuiz} streak={activeScore.streak} bestStreak={activeScore.bestStreak} /> : activeView === 'table' ? <PokedexTable catalog={catalog} regulation={catalogDocument.regulation} /> : <SimulationView catalog={catalog} />}
 
       <footer>
-        Herramienta de entrenamiento no oficial para Pok&#233;mon Champions. Datos de Reglamento M-B e ilustraciones enlazadas desde <a href="https://www.wikidex.net/wiki/Reglamento_M-B" target="_blank" rel="noreferrer">WikiDex</a>. Pok&#233;mon pertenece a sus respectivos titulares.
+        Herramienta de entrenamiento no oficial para Pok&#233;mon Champions. Datos del Reglamento {catalogDocument.regulation} e ilustraciones enlazadas desde <a href={catalogDocument.sources.eligibility.url} target="_blank" rel="noreferrer">WikiDex</a>. Pok&#233;mon pertenece a sus respectivos titulares.
       </footer>
     </main>
   )

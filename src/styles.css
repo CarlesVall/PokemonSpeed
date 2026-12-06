@@ -293,6 +293,18 @@ footer { padding: 17px 24px; color: #879bc7; background: rgba(2, 7, 23, .7); tex
 .type-filter-option .type { width: 100%; min-height: 25px; }
 @media (max-width: 800px) { .type-filter-menu { grid-template-columns: 1fr; width: 100%; } }
 
+.form-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; vertical-align: middle; }
+.pokemon-card > .form-badges { position: absolute; z-index: 3; top: 16px; left: 16px; max-width: 45%; }
+.form-badges .mega-chip, .form-badges .form-chip { position: static; display: inline-block; padding: 3px 7px; border-radius: 20px; font-size: .59rem; font-weight: 900; line-height: 1.2; letter-spacing: .5px; text-transform: uppercase; }
+.form-badges .mega-chip { border: 1px solid #fbd966; color: #fff0a5; background: rgba(91,56,152,.9); }
+.form-badges .form-chip { border: 1px solid #80d5f6; color: #e2f6ff; background: rgba(17,89,125,.9); }
+.form-badges .form-chip--ability { border-color: #84dfc3; color: #e2fff4; background: rgba(18,103,84,.9); }
+.form-badges--compact { margin-left: 6px; gap: 3px; }
+.form-badges--compact .mega-chip, .form-badges--compact .form-chip { padding: 2px 5px; font-size: .51rem; }
+.dex-filters .form-filter { flex: 0 1 155px; }
+.dex-filters .form-filter select { width: 100%; }
+@media (max-width: 800px) { .dex-filters .form-filter { flex: none; width: 100%; } }
+
 /* Mobile pass by screen: game, table, simulation */
 @media (max-width: 900px) {
   .simulation-view {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PokemonEntry } from '../data/types'
+import { FormBadges } from './FormBadges'
 
 type Side = 'player' | 'opponent'
 type Team = Array<PokemonEntry | null>
@@ -19,6 +20,15 @@ const defaultTraining = (): SpeedTraining => ({ statPoints: 0, nature: 'neutral'
 const emptyTrainingTeam = (): TrainingTeam => Array.from({ length: 6 }, defaultTraining)
 const emptyBattleStages = (): BattleStages => [0, 0]
 const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const formChoiceLabel = (pokemon: PokemonEntry) => {
+  if (pokemon.isMega) {
+    if (pokemon.form && pokemon.form !== 'Mega') return `MEGA · ${pokemon.form.toUpperCase()}`
+    const variant = pokemon.displayName.match(/\b[XYZ]$/)?.[0]
+    return variant ? `MEGA ${variant}` : 'MEGA'
+  }
+  if (pokemon.form === 'Fuerte Afecto') return 'HAB. FUERTE AFECTO'
+  return pokemon.form?.toUpperCase() ?? 'NORMAL'
+}
 
 const getPokemonById = (team: Team, id: string | null) => team.find((pokemon) => pokemon?.id === id) ?? undefined
 const battleKey = (side: Side, pokemon: PokemonEntry) => side + ':' + pokemon.id
@@ -94,7 +104,7 @@ function TeamPanel({ side, title, team, battleIds, picker, search, choices, onSe
           {pokemon ? <><img src={pokemon.assets.imageUrl} alt="" /><span>{pokemon.displayName}</span><small>VEL {getBaseSpeed(pokemon, speedTraining)}</small>{battleIds.includes(pokemon.id) && <em>EN CAMPO</em>}</> : <><b>0{index + 1}</b><span>A&#209;ADIR</span></>}
         </button>
         {pokemon && formChoices.length > 1 && <div className="sim-form-switch" aria-label={'Formas de ' + pokemon.displayName}>
-          {formChoices.map((form) => <button type="button" key={form.id} className={form.id === pokemon.id ? 'sim-form-button sim-form-button--active' : 'sim-form-button'} onClick={() => onChangeTeamForm(side, index, form)} disabled={form.id === pokemon.id || team.some((entry, entryIndex) => entryIndex !== index && entry?.id === form.id)} aria-label={'Cambiar a ' + form.displayName}>{form.isMega ? form.displayName.replace('Mega-', 'MEGA ') : 'NORMAL'}</button>)}
+          {formChoices.map((form) => <button type="button" key={form.id} className={form.id === pokemon.id ? 'sim-form-button sim-form-button--active' : 'sim-form-button'} onClick={() => onChangeTeamForm(side, index, form)} disabled={form.id === pokemon.id || team.some((entry, entryIndex) => entryIndex !== index && entry?.id === form.id)} aria-label={'Cambiar a ' + form.displayName}>{formChoiceLabel(form)}</button>)}
         </div>}
         {pokemon && customizationOpen[index] && <div className="sim-customization" id={'sim-customization-' + side + '-' + index}>
           <div className="sim-training">
@@ -113,7 +123,7 @@ function TeamPanel({ side, title, team, battleIds, picker, search, choices, onSe
         {!search.trim() ? <span className="sim-empty-picker">Escribe para buscar un Pok&#233;mon.</span> : choices.length === 0 ? <span className="sim-empty-picker">No hay Pok&#233;mon que coincidan.</span> : choices.map((pokemon) => {
           const selectedInTeam = team.some((entry) => entry?.id === pokemon.id)
           const selectedHere = pickerIndex >= 0 && team[pickerIndex]?.id === pokemon.id
-          return <button type="button" key={pokemon.id} onClick={() => onChooseTeamPokemon(pokemon)} disabled={selectedInTeam && !selectedHere}><img src={pokemon.assets.imageUrl} alt="" /><span>{pokemon.displayName}</span>{pokemon.isMega && <em>MEGA</em>}</button>
+          return <button type="button" key={pokemon.id} onClick={() => onChooseTeamPokemon(pokemon)} disabled={selectedInTeam && !selectedHere}><img src={pokemon.assets.imageUrl} alt="" /><span>{pokemon.displayName}<FormBadges pokemon={pokemon} compact /></span></button>
         })}
       </div>
     </div>}
@@ -198,12 +208,9 @@ export function SimulationView({ catalog }: Props) {
     const battleIndex = battleFor(side).findIndex((id) => id === pokemon.id)
     return calculateBattleSpeed(calculateBaseSpeed(pokemon, trainingFor(side)[teamIndex]), speedStagesFor(side)[battleIndex] ?? 0, side === 'player' ? playerTailwind : opponentTailwind, isWeatherAbilityActive(pokemon, trainingFor(side)[teamIndex], weather))
   }
-const formChoicesFor = (pokemon: PokemonEntry) => {
+  const formChoicesFor = (pokemon: PokemonEntry) => {
     const family = catalog.filter((entry) => entry.dexNumber === pokemon.dexNumber)
-    const megaForms = family.filter((entry) => entry.isMega)
-    if (megaForms.length === 0) return [pokemon]
-    const baseForm = family.find((entry) => !entry.isMega)
-    return [baseForm, ...megaForms].filter((entry): entry is PokemonEntry => Boolean(entry)).filter((entry, index, entries) => entries.findIndex((candidate) => candidate.id === entry.id) === index)
+    return [...family.filter((entry) => !entry.isMega), ...family.filter((entry) => entry.isMega)]
   }
 
   const selectTeamSlot = (side: Side, index: number) => { setPicker({ kind: 'team', side, index }); setSearch('') }

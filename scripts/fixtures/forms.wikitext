@@ -1,0 +1,11 @@
+<!-- Synthetic WikiDex-style fixture: base and alternate form have different stats. -->
+|númeronacional = 710
+|tipo1 = Fantasma
+|tipo2 = Planta
+|Velocidad = 84
+=== Gourgeist forma pequeña ===
+|Velocidad = 99
+=== Gourgeist forma grande ===
+|Velocidad = 69
+=== Forma sin velocidad ===
+Sin estadísticas disponibles.

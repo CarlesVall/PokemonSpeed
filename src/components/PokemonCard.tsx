@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { PokemonEntry, Result } from '../data/types'
+import { FormBadges } from './FormBadges'
 
 type Props = {
   pokemon: PokemonEntry
@@ -31,7 +32,7 @@ export function PokemonCard({ pokemon, role, revealed, result, speedGuess, speed
         )}
       </a>
       <h2 title={pokemon.displayName}>{pokemon.displayName}</h2>
-      {pokemon.isMega && <span className="mega-chip">MEGA</span>}
+      <FormBadges pokemon={pokemon} />
       <div className={speedGuess ? 'speed-readout speed-readout--guess' : 'speed-readout'}>
         <span>{speedGuess ? 'TU RESPUESTA' : 'VELOCIDAD BASE'}</span>
         {speedGuess ? (
